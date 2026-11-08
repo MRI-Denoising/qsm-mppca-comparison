@@ -1,0 +1,9 @@
+numpy
+scipy
+pandas
+matplotlib
+scikit-image
+nibabel
+mpmath
+dipy
+jupyter

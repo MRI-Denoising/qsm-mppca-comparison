@@ -1,0 +1,6 @@
+{
+  "dataset_root": "CHANGE_ME/QSM_Consensus_Paper_Example_Data_Result_Code",
+  "project_root": ".",
+  "processed_dir": "data/processed",
+  "results_dir": "results"
+}

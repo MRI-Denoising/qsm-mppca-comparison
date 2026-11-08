@@ -1,0 +1,41 @@
+# Jupyter
+.ipynb_checkpoints/
+**/.ipynb_checkpoints/
+
+# Python
+__pycache__/
+*.py[cod]
+*.so
+.pytest_cache/
+
+# Virtual environments
+.venv/
+venv/
+env/
+.env
+
+# IDE and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Personal paths and local configuration
+configs/paths.json
+
+# MRI data and large numerical arrays
+*.npz
+*.mat
+*.nii
+*.nii.gz
+*.h5
+*.hdf5
+
+# Executed duplicate notebooks
+results/**/*_run.ipynb
+
+# Logs and temporary files
+*.log
+*.tmp
+*.bak
+results/logs/

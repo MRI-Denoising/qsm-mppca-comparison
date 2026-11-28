@@ -1,277 +1,111 @@
 # QSM MP-PCA Denoising Comparison
 
-공개 5-echo QSM 데이터에서 다섯 가지 MP-PCA denoising 방법을 비교하는 프로젝트이다.
+공개 다중 에코 복소 GRE MRI에서 데이터 표현 방식이 다른 다섯 가지 MP-PCA
+잡음 제거 방법을 비교한다. 평가 대상은 **magnitude 복원**, **입력 위상 오차**,
+**최종 자화율 지도(QSM)의 오차**다. 각 잡음 수준에서 잡음 제거 전의
+Noisy 조건을 함께 비교한다.
 
-모든 방법은 동일한 noisy complex GRE 데이터와 동일한 조건에서 실행하며, denoising 결과를 clean magnitude reference와 비교하여 정량적으로 평가한다.
+## 데이터와 실험 조건
 
-## Dataset
+- 데이터셋: [QSM Consensus Paper Example Data v0.2.1](https://doi.org/10.5281/zenodo.7795492)
+- 촬영 조건: Siemens Prisma_fit 3 T, monopolar 3D multi-echo GRE, 1 mm 등방성 복셀
+- 에코 시간: 5.25, 11.08, 16.91, 22.74, 28.57 ms
+- 추가 잡음: 10%, 30%, 50%, seed 42
+- MP-PCA 패치: 반경 2, 5 × 5 × 5 복셀, 전체 볼륨 처리
+- 최종 Complex Wishart 설정: α = 0.999
 
-- Dataset: QSM Consensus Paper Example Data v0.2.1
-- DOI: https://doi.org/10.5281/zenodo.7795492
-- Scanner: Siemens Prisma_fit 3T
-- Sequence: Monopolar 3D multi-echo GRE
-- Number of echoes: 5
+복소 영상의 실수부와 허수부에 서로 독립인 평균 0의 Gaussian 잡음을 더했다.
+각 성분의 잡음 표준편차는 공식 뇌 마스크 안에서 구한 5개 에코의 평균
+magnitude에 잡음 비율을 곱해 정했다. 세 잡음 수준은 같은 seed로 생성한
+잡음 패턴을 사용하며, 잡음의 크기가 다르다.
 
-원본 데이터는 파일 크기와 재배포 문제로 이 저장소에 포함하지 않는다.  
-다운로드 및 생성 파일에 관한 내용은 `data/README.md`를 참고한다.
+## 비교 방법
 
-## Compared Methods
+| 방법 | MP-PCA에 사용하는 표현 |
+| --- | --- |
+| Magnitude MP-PCA | 5개 에코의 magnitude |
+| Real/Imaginary Split | 실수부와 허수부를 각각 처리 |
+| Real/Imaginary Combined | 실수부 5채널과 허수부 5채널을 결합 |
+| Direct Complex | 5개 에코의 복소 신호를 직접 처리 |
+| Complex Wishart | 복소 신호를 사용하고, 유한 표본의 Wishart 최대 고유값 분포로 잡음 성분을 판정 |
 
-다음 다섯 가지 MP-PCA 방법을 비교한다.
+Magnitude MP-PCA의 QSM 입력에는 잡음 제거된 magnitude와 동일한 잡음 수준의
+Noisy phase를 사용했다. 다른 네 방법은 각자의 복소 출력에서 magnitude와
+phase를 추출했다.
 
-1. **Magnitude MP-PCA**
-   - Complex GRE를 magnitude로 변환한 뒤 MP-PCA를 적용한다.
-   - Phase는 denoising하지 않는다.
+## 평가 방법
 
-2. **Real/Imaginary Split MP-PCA**
-   - Real과 Imaginary 성분을 분리한다.
-   - 두 성분에 signed MP-PCA를 각각 독립적으로 적용한다.
+| 평가 | 대리 기준 | 지표 및 평가 영역 |
+| --- | --- | --- |
+| Magnitude 복원 | 추가 잡음을 넣기 전 원본 magnitude | 공식 뇌 마스크 기준 PSNR, SSIM, NRMSE, HFEN. 에코별 계산 후 5개 에코 평균 |
+| 입력 위상 | 추가 잡음을 넣기 전 원본 phase | 공식 뇌 마스크 안에서 에코별 circular RMSE(rad) 계산 후 5개 에코 평균 |
+| 최종 QSM | 원본 GRE에서 동일한 설정으로 재구성한 QSM | 잡음 수준별 공통 평가 영역의 RMSE(ppm), NRMSE, Noisy 대비 RMSE 변화율 |
 
-3. **Real/Imaginary Combined MP-PCA**
-   - 5개 Real echo와 5개 Imaginary echo를 10개 feature로 결합한다.
-   - 결합된 배열에 signed MP-PCA를 한 번 적용한다.
+QSMbly의 Standard 파이프라인에서 ROMEO 위상 펼침, V-SHARP 배경장 제거,
+RTS 쌍극자 역산을 사용했다. 모든 재구성에 공개 데이터셋의 동일한 뇌 마스크
+(`mask_brain.nii.gz`)를 입력하고, 재구성 영역의 평균 자화율을 기준으로
+지도의 영점을 맞췄다.
 
-4. **Direct Complex MP-PCA**
-   - 5개 complex echo를 분리하지 않고 직접 사용한다.
-   - Hermitian complex covariance를 이용한다.
+최종 QSM은 원본 1개와 잡음 수준별 6개로 총 19개다. 각 잡음 수준의
+QSM 오차를 비교할 때는 일곱 지도에서 저장값이 0이 아닌 영역의 교집합을
+공통 평가 영역으로 사용했다.
 
-5. **Complex Wishart MP-PCA**
-   - Complex covariance eigenspectrum을 finite-size Complex Wishart 기준으로 분류한다.
-   - Noise component를 제거하고 retained signal component로 complex patch를 복원한다.
+## 주요 결과
 
-## Experimental Settings
+| 평가 | 최종 결과 |
+| --- | --- |
+| Magnitude | Combined가 세 잡음 수준에서 평균 PSNR이 가장 높고 NRMSE·HFEN이 가장 낮았다. 평균 SSIM은 10%·30%에서 Magnitude, 50%에서 Combined가 가장 높았다. |
+| 입력 위상 | 세 잡음 수준 모두에서 Combined의 5개 에코 평균 circular RMSE가 가장 낮았다. |
+| 최종 QSM | 원본 QSM 대비 RMSE가 가장 낮은 방법은 10%에서 Combined, 30%에서 Wishart, 50%에서 Split이었다. |
 
-- Noise levels: 10%, 30%, 50%
-- Random seed: 42
-- Patch radius: 2
-- Patch size: 5 × 5 × 5
-- Echoes: 5
-- Denoising region: full volume
-- Evaluation ROI: brain mask
-- Complex Wishart alpha: 0.99
+입력 위상 오차와 최종 QSM 오차의 순위는 30%·50% 조건에서 달랐다.
+이 결과는 공개 MRI 한 피험자와 잡음 seed 1개에 대한 관찰이다.
+원본 magnitude·phase와 원본으로 재구성한 QSM은 대리 기준이다.
 
-Brain mask와 QSM mask는 MP-PCA denoising 자체에는 사용하지 않고, 결과 검증과 평가 및 시각화에 사용한다.
+## 노트북과 결과 파일
 
-## Evaluation Metrics
+| 단계 | 사용 파일과 역할 |
+| --- | --- |
+| 데이터 준비와 잡음 제거 | `01_Load_data.ipynb`로 원본을 준비하고, `02_Add_noise.ipynb`로 잡음을 추가한 뒤 03–06번에서 네 방법을 실행한다. |
+| Wishart α 민감도 분석 | `07_Complex_Wishart_Alpha_Run.ipynb`로 후보별 복원 결과를 생성한다. 08번 Alpha Evaluation과 09번 Sensitivity Analysis에서 후보별 지표를 평가하고 분석한다. |
+| QSM 예비 입력 준비 | `10_Prepare_QSM_Inputs.ipynb`는 30% 조건의 예비 NIfTI 변환 예제다. |
+| 최종 QSM 비교 | [11번 노트북](notebooks/11_Evaluate_QSM_Results.ipynb)에서 저장된 QSM 지도 19개를 읽어 평가한다. |
+| 입력 위상 평가 | [12번 노트북](notebooks/12_Evaluate_Phase_Error.ipynb)에서 저장된 입력 phase와 공개 원본 phase를 비교한다. |
+| 최종 magnitude 평가 | [13번 노트북](notebooks/13_Final_Magnitude_Evaluation.ipynb)에서 α=0.999를 포함한 최종 magnitude 지표와 그래프를 생성한다. |
 
-모든 방법을 magnitude 기준으로 통일한 뒤 다음 지표를 계산한다.
+`07_Complex_Wishart.ipynb`, `08_Evaluate_Metrics.ipynb`, `results/evaluation/`은
+α=0.99를 사용한 초기 비교 기록이다. 최종 magnitude 결과는
+[5개 에코 평균 CSV](results/evaluation_final/metrics_summary_5echo_mean.csv)를 참조한다.
+α 후보별 지표는 [민감도 분석 결과](results/evaluation_alpha/)에 있다.
 
-- **PSNR**: 높을수록 좋음
-- **SSIM**: 높을수록 좋음
-- **NRMSE**: 낮을수록 좋음
-- **HFEN**: 낮을수록 좋음
+![최종 magnitude PSNR 비교](results/evaluation_final/psnr_plot.png)
 
-각 noise level과 방법에 대해 5개 echo를 개별적으로 평가하고, 별도로 5-echo 평균을 계산한다.
-
-PSNR과 NRMSE는 모두 전체 magnitude 오차에 기반하므로 서로 완전히 독립적인 증거로 해석하지 않는다. SSIM은 구조 유사성, HFEN은 경계 및 고주파 구조 보존을 보완적으로 평가한다.
-
-## Repository Structure
-
-```text
-.
-├─ configs/
-│  └─ paths.example.json
-│
-├─ data/
-│  └─ README.md
-│
-├─ notebooks/
-│  ├─ 01_Load_data.ipynb
-│  ├─ 02_Add_noise.ipynb
-│  ├─ 03_Magnitude.ipynb
-│  ├─ 04_Real_Imag.ipynb
-│  ├─ 05_Real_Imag_Combined.ipynb
-│  ├─ 06_Direct_Complex.ipynb
-│  ├─ 07_Complex_Wishart.ipynb
-│  └─ 08_Evaluate_Metrics.ipynb
-│
-├─ src/
-│  ├─ localpca.py
-│  └─ localpca_dn.py
-│
-├─ LICENSES/
-│  └─ DIPY_LICENSE.txt
-│
-├─ results/
-│  ├─ magnitude/
-│  ├─ real_imag/
-│  ├─ real_imag_combined/
-│  ├─ direct_complex/
-│  ├─ complex_wishart/
-│  └─ evaluation/
-│
-├─ .gitignore
-├─ requirements.txt
-└─ README.md
-```
-
-대용량 NPZ 및 MAT 파일은 Git에서 제외한다. GitHub에는 코드, 설명, 최종 CSV와 대표 PNG 결과만 포함한다.
-
-## Installation
-
-Python 환경에서 다음 명령으로 필요한 패키지를 설치한다.
+## 실행 환경과 데이터 배치
 
 ```bash
 pip install -r requirements.txt
 ```
 
-## Path Configuration
+`configs/paths.example.json`을 `configs/paths.json`으로 복사하고
+`dataset_root`를 공개 원본 데이터셋을 풀어 둔 경로로 지정한다.
+원본 데이터와 생성 파일에 관한 설명은 [데이터 안내](data/README.md)를 참고한다.
 
-`configs/paths.example.json`을 복사하여 `configs/paths.json`을 만든다.
+대용량 NPZ·MAT·NIfTI 및 개인 경로가 포함된 설정 파일은 저장소에서 제외한다.
+노트북을 직접 다시 실행할 때는 아래 경로에 실험 파일을 배치한다.
 
-```text
-configs/paths.example.json
-→ configs/paths.json
-```
+| 노트북 | 별도로 필요한 파일 |
+| --- | --- |
+| 11번 | `results/qsm/runs/`의 최종 QSM NIfTI 19개 |
+| 12번 | 공개 원본 phase와 공식 뇌 마스크, `results/qsm/inputs/`의 입력 phase NIfTI |
+| 13번 | `data/processed/`, `data/noisy/`의 NPZ와 각 방법의 MAT. 최종 Wishart 파일은 `results/complex_wishart_alpha_run/`의 α=0.999 결과 |
 
-`configs/paths.json`의 `dataset_root`를 데이터셋이 저장된 실제 경로로 변경한다.
+Wishart α 실행 노트북은 Linux의 `fork` 기반 병렬 처리를 사용한다.
+α 실행 시 환경 변수 `WISHART_ALPHA`로 값을 지정한다.
 
-예시:
+## 출처
 
-```json
-{
-  "dataset_root": "CHANGE_ME/QSM_Consensus_Paper_Example_Data_Result_Code",
-  "project_root": ".",
-  "processed_dir": "data/processed",
-  "results_dir": "results"
-}
-```
-
-`configs/paths.json`에는 사용자 컴퓨터의 개인 경로가 들어가므로 Git에서 제외한다.
-
-## Execution Order
-
-노트북은 다음 순서로 실행한다.
-
-1. `01_Load_data.ipynb`
-   - 원본 magnitude와 phase 로드
-   - Radian phase 변환
-   - 5-echo complex GRE 구성
-   - Brain/QSM mask 준비
-   - Processed NPZ 저장
-
-2. `02_Add_noise.ipynb`
-   - 10%, 30%, 50% complex Gaussian noise 추가
-   - Seed 42 사용
-   - Noise별 NPZ 저장
-
-3. `03_Magnitude.ipynb`
-   - Magnitude MP-PCA 실행
-
-4. `04_Real_Imag.ipynb`
-   - Real/Imaginary Split MP-PCA 실행
-
-5. `05_Real_Imag_Combined.ipynb`
-   - Real/Imaginary Combined MP-PCA 실행
-
-6. `06_Direct_Complex.ipynb`
-   - Direct Complex MP-PCA 실행
-
-7. `07_Complex_Wishart.ipynb`
-   - Complex Wishart MP-PCA 실행
-
-8. `08_Evaluate_Metrics.ipynb`
-   - PSNR, SSIM, NRMSE, HFEN 계산
-   - Echo별 결과와 5-echo 평균 저장
-   - 비교표와 그래프 생성
-
-노트북 03–07은 같은 noisy 입력을 사용하므로, 02 실행 이후에는 각 방법을 독립적으로 실행할 수 있다. 모든 방법의 결과가 생성된 후 08 평가 노트북을 실행한다.
-
-## Generated Data
-
-`01_Load_data.ipynb` 실행 결과:
-
-```text
-data/processed/
-└─ qsm_consensus_siemens_monopolar_complex.npz
-```
-
-`02_Add_noise.ipynb` 실행 결과:
-
-```text
-data/noisy/
-├─ qsm_siemens_monopolar_noise10_seed42.npz
-├─ qsm_siemens_monopolar_noise30_seed42.npz
-└─ qsm_siemens_monopolar_noise50_seed42.npz
-```
-
-이 파일들은 크기가 크므로 GitHub 저장소에는 포함하지 않는다.
-
-## Results
-
-각 방법의 대용량 MAT 결과는 로컬에서 다음 폴더에 생성된다.
-
-```text
-results/magnitude/
-results/real_imag/
-results/real_imag_combined/
-results/direct_complex/
-results/complex_wishart/
-```
-
-MAT 파일은 Git에서 제외하고, 각 noise level의 대표 PNG만 GitHub에 포함한다.
-
-최종 평가 결과는 다음 폴더에 저장된다.
-
-```text
-results/evaluation/
-```
-
-주요 결과 파일:
-
-```text
-metrics_echo_level.csv
-metrics_summary_5echo_mean.csv
-best_method_by_noise.csv
-
-psnr_table.csv
-ssim_table.csv
-nrmse_table.csv
-hfen_table.csv
-
-psnr_plot.png
-ssim_plot.png
-nrmse_plot.png
-hfen_plot.png
-
-psnr_by_echo.png
-ssim_by_echo.png
-nrmse_by_echo.png
-hfen_by_echo.png
-```
-
-### Example Evaluation Figures
-
-![PSNR comparison](results/evaluation/psnr_plot.png)
-
-![SSIM comparison](results/evaluation/ssim_plot.png)
-
-![NRMSE comparison](results/evaluation/nrmse_plot.png)
-
-![HFEN comparison](results/evaluation/hfen_plot.png)
-
-## Interpretation Notes
-
-이 프로젝트의 최종 평가는 **QSM reconstruction 전 complex GRE의 magnitude 품질**을 비교한다.
-
-따라서 이 평가에서 가장 좋은 방법이 최종 susceptibility map에서도 반드시 가장 좋다고 단정할 수는 없다. 실제 QSM 정확도까지 결론에 포함하려면 동일한 QSM reconstruction을 적용한 뒤 susceptibility map을 별도로 평가해야 한다.
-
-또한 5개 echo는 독립적인 피험자나 반복 실험이 아니다. 따라서 echo 간 표준편차를 통계적 불확실성이나 유의성으로 해석하지 않는다.
-
-## Acknowledgements
-
-사용한 공개 QSM 데이터셋:
-
-- QSM Consensus Paper Example Data v0.2.1  
-  https://doi.org/10.5281/zenodo.7795492
-
-### Third-party Code
-
-`src/localpca.py`와 `src/localpca_dn.py`는 DIPY의
-`dipy/denoise/localpca.py`를 바탕으로 수정한 코드이다.
-
-- Original source: https://github.com/dipy/dipy/blob/master/dipy/denoise/localpca.py
-- DIPY license: BSD 3-Clause License
-- Included license text: `LICENSES/DIPY_LICENSE.txt`
-
-해당 파일에는 원본 출처와 라이선스 안내를 파일 상단에 표시하였다.
+- [QSM Consensus Paper Example Data v0.2.1](https://doi.org/10.5281/zenodo.7795492)
+- [QSMbly](https://github.com/astewartau/qsmbly)
+- `src/localpca.py`와 `src/localpca_dn.py`는
+  [DIPY의 localpca.py](https://github.com/dipy/dipy/blob/master/dipy/denoise/localpca.py)를
+  바탕으로 수정했다. DIPY 라이선스는 [BSD 3-Clause](LICENSES/DIPY_LICENSE.txt)다.

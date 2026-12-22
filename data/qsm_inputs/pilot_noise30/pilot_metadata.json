@@ -1,0 +1,49 @@
+{
+  "echo_times_seconds": [
+    0.00525,
+    0.01108,
+    0.01691,
+    0.02274,
+    0.02857
+  ],
+  "echo_times_milliseconds": [
+    5.25,
+    11.08,
+    16.91,
+    22.74,
+    28.57
+  ],
+  "magnetic_field_strength_tesla": 3.0,
+  "phase_units": "radians",
+  "phase_representation": "wrapped",
+  "reconstruction_mask": "brain_mask.nii.gz",
+  "evaluation_mask": "qsm_mask.nii.gz",
+  "cases": {
+    "original": {
+      "source_file": "data/processed/qsm_consensus_siemens_monopolar_complex.npz",
+      "source_variable": "meas_gre"
+    },
+    "noisy30": {
+      "source_file": "data/noisy/qsm_siemens_monopolar_noise30_seed42.npz",
+      "source_variable": "noisy_complex",
+      "noise_level_percent": 30,
+      "seed": 42
+    },
+    "wishart30_a099": {
+      "source_file": "results/complex_wishart_alpha_run/denoised_complex_wishart_30_r2_a0.99.mat",
+      "source_variable": "complex_denoised",
+      "noise_level_percent": 30,
+      "seed": 42,
+      "patch_radius": 2,
+      "wishart_alpha": 0.99
+    },
+    "wishart30_a0999": {
+      "source_file": "results/complex_wishart_alpha_run/denoised_complex_wishart_30_r2_a0.999.mat",
+      "source_variable": "complex_denoised",
+      "noise_level_percent": 30,
+      "seed": 42,
+      "patch_radius": 2,
+      "wishart_alpha": 0.999
+    }
+  }
+}
